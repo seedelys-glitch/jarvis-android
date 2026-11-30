@@ -202,6 +202,7 @@
   .sheet.cam-sheet { max-height: 94%; padding-top: 8px; }
   .cam-ecran { position: relative; margin: 0 -18px; background: #000; height: min(72vh, 640px); }
   .cam-ecran iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .fin-ecran { background: #020103; height: min(80vh, 720px); }
   .sheet.desk-sheet { max-height: 94%; display: flex; flex-direction: column; }
   .desk-chat { height: min(72vh, 640px); display: flex; }
   .desk-chat > .dk { flex: 1; }
@@ -447,6 +448,11 @@
     <button type="button" class="press tile needpc" data-cmd="lance le desk sur le gold" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>Salle des marchés</button>
     <button type="button" class="press tile needpc" data-cmd="où en est le desk" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>Où en est la Salle</button>
   </div></div>
+  <div class="group c-or"><h3>Finances VTC</h3><div class="tiles">
+    <button type="button" class="press tile needpc" data-cmd="journée VTC finie" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Journée VTC finie</button>
+    <button type="button" class="press tile needpc" id="finBtn"><svg class="i" aria-hidden="true"><use href="#i-day"/></svg>Mes finances</button>
+    <button type="button" class="press tile needpc" data-cmd="mes finances" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg>Point de mes dettes</button>
+  </div></div>
   <div class="group c-cyan"><h3>Assistant</h3><div class="tiles">
     <button type="button" class="press tile needpc" data-cmd="mes rappels" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>Mes rappels</button>
     <button type="button" class="press tile needpc" data-cmd="ma liste" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>Ma liste</button>
@@ -490,6 +496,13 @@
   <div class="handle" aria-hidden="true"></div>
   <div class="cam-ecran" id="camEcran"></div>
   <div id="camListe" aria-live="polite"></div>
+  <div class="row"><button type="button" data-close>Fermer</button></div>
+</div></div>
+
+<div class="modal" id="finModal"><div role="dialog" aria-modal="true" aria-label="Mes finances VTC" tabindex="-1" class="sheet cam-sheet">
+  <div class="handle" aria-hidden="true"></div>
+  <div class="cam-ecran fin-ecran" id="finEcran"></div>
+  <div id="finMsg" aria-live="polite"></div>
   <div class="row"><button type="button" data-close>Fermer</button></div>
 </div></div>
 
@@ -565,6 +578,11 @@ const JARVIS_ACTIONS = [
     ["Annonces du jour", "les annonces du jour"],
     ["Dernières actus", "les dernières actus"],
     ["Heures de prière", "c'est quand la prière"],
+  ]],
+  ["Finances VTC", [
+    ["Journée VTC finie (récap du soir)", "journée VTC finie"],
+    ["Tableau de mes finances", "#finances"],
+    ["Point de mes dettes", "mes finances"],
   ]],
   ["Assistant", [
     ["Mes rappels", "mes rappels"],
@@ -1358,13 +1376,27 @@ new MutationObserver(() => { if (!$("posModal").classList.contains("open")) { cl
   .observe($("posModal"), { attributes: true, attributeFilter: ["class"] });
 $("posTab").addEventListener("click", openPositions);
 $("posBtn").addEventListener("click", openPositions);
+// 6.0 : Mes finances VTC = la page /finances du PC (journal\finances-vtc.json, la même que « Jarvis, je suis rentré »)
+async function openFinances() {
+  closeSheets();
+  if (!PC && !(await detectPc())) { add(injoignable() + " : tes finances sont gardées sur le PC.", "jarvis"); return; }
+  openSheet("finModal");
+  $("finEcran").textContent = ""; $("finMsg").textContent = "";
+  const f = document.createElement("iframe");
+  f.src = PC + "/finances#code=" + encodeURIComponent(A.code() || ""); f.title = "Mes finances VTC";
+  $("finEcran").appendChild(f);
+}
+$("finBtn").addEventListener("click", openFinances);
+new MutationObserver(() => { if (!$("finModal").classList.contains("open")) $("finEcran").textContent = ""; })
+  .observe($("finModal"), { attributes: true, attributeFilter: ["class"] });
 // Menu déroulant : une action choisie = la même phrase que si tu la disais
 fillActions($("actSel"));
 $("actForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const cmd = $("actSel").value; if (!cmd) return;
   $("actSel").selectedIndex = 0;
-  if (cmd === "#chef") openChef(); else if (cmd === "#bureau") openCam(); else if (cmd === "#desk") openDesk(); else handle(cmd);
+  if (cmd === "#chef") openChef(); else if (cmd === "#bureau") openCam(); else if (cmd === "#desk") openDesk();
+  else if (cmd === "#finances") openFinances(); else handle(cmd);
 });
 document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-close]")) closeSheets(); }));
 $("pcSleep").addEventListener("click", () => { closeSheets(); if (!PC) { add("Le PC est déjà éteint ou injoignable.", "jarvis"); return; } openSheet("sleepModal"); });

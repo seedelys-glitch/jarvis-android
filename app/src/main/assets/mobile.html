@@ -335,6 +335,15 @@
   .sheet { background: linear-gradient(180deg, #1a0a0c, var(--nuit-2) 120px); border-top: 1px solid rgba(240, 210, 150, .28); }
   .handle { background: linear-gradient(90deg, var(--or), var(--braise-vive)); opacity: .7; }
   @media (prefers-reduced-motion: reduce) { .aurore { display: none; } }
+  /* 6.1 (15/12) : onglet « Vibe Code » = mode Vibe Code du PC ; allumé, il passe au VERT (et Jarvis aussi) */
+  .camtab.vibetab { color: #a8d9b9; border-color: rgba(61, 255, 138, .22); background: linear-gradient(180deg, rgba(40, 230, 110, .07), rgba(40, 230, 110, .02)); }
+  .camtab.vibetab .rec { display: none; }
+  .camtab.vibetab::after { animation-delay: 4.5s; }
+  .camtab.vibetab.on { color: #e6fff0; border-color: rgba(61, 255, 138, .8);
+    background: linear-gradient(180deg, rgba(40, 230, 110, .34), rgba(40, 230, 110, .1)); box-shadow: 0 0 18px rgba(40, 230, 110, .32); }
+  .camtab.vibetab.attente .rec { display: block; background: #3dff8a; box-shadow: 0 0 6px #3dff8a; }  /* dehors : écrans rangés au retour */
+  body.vibe .bar, body.vibe #mic, body.vibe .jarvis, body.vibe .typing { --braise: #1fc865; --braise-vive: #3dff8a; }
+  body.vibe { background: radial-gradient(120% 46% at 50% -10%, rgba(8, 120, 50, .38), transparent 70%); }
 </style>
 </head>
 <body class="nopc demarre">
@@ -378,6 +387,7 @@
   <button class="camtab needpc press" id="camTab" type="button" aria-label="Voir l'Université MGC en 3D"><i class="rec" aria-hidden="true"></i><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg><span>Université 3D</span></button>
   <button class="camtab desktab needpc press" id="deskTab" type="button" aria-label="Parler au chef de desk et au directeur"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg><span>Chefs d'agents</span></button>
   <button class="camtab postab needpc press" id="posTab" type="button" aria-label="Voir si les traders sont en position et leurs résultats"><i class="rec pos-led" id="posLed" aria-hidden="true"></i><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span>Positions</span></button>
+  <button class="camtab vibetab needpc press" id="vibeTab" type="button" aria-pressed="false" aria-label="Mode Vibe Code : Claude à gauche, ChatGPT au milieu, Jarvis à droite, TradingView en haut"><i class="rec" aria-hidden="true"></i><span>Vibe Code</span></button>
 </div>
 
 <section class="inst" id="inst" aria-label="Mes équipes, gold et journée">
@@ -1232,6 +1242,7 @@ async function majPc() {
       const ts = s.day && s.day.diag && s.day.diag.Tailscale;  // adresse Tailscale du PC : retenue pour la 4G
       if (ts && ts.ok && A.saveTailscale) A.saveTailscale(String(ts.detail || ""));
       $("state").textContent = s.asleep ? "Bureau en veille" : (PC.includes("100.") ? "PC à distance" : "PC à la maison");
+      if (Date.now() > vibeForce) montrerVibe(s.vibe);
     } catch (e) {
       DAY = null;
       if (e.message === "code") $("state").textContent = "Code à mettre à jour";
@@ -1240,6 +1251,27 @@ async function majPc() {
     }
   } else DAY = null;
 }
+
+// ---------- 6.1 : mode Vibe Code (vert) ----------
+// Le PC sait si tu es chez toi : l'appli le joint par le Wi-Fi de la maison (sinon par Tailscale, en 4G/5G).
+// Dehors, Jarvis passe en vert tout de suite et range ses écrans quand ton téléphone revient sur le Wi-Fi.
+let vibeForce = 0;   // juste après un appui : on garde la couleur choisie le temps que le PC confirme
+function montrerVibe(v) {
+  const on = !!(v && v.actif), t = $("vibeTab");
+  t.classList.toggle("on", on); t.setAttribute("aria-pressed", on ? "true" : "false");
+  document.body.classList.toggle("vibe", on);
+  t.classList.toggle("attente", on && !!v.attente);   // point vert qui clignote : écrans rangés à ton retour
+  t.title = on && v.attente ? "Vert : les écrans se rangent quand tu rentres (Wi-Fi de la maison)" : "";
+}
+$("vibeTab").addEventListener("click", async () => {
+  vibre();
+  if (!PC) { add(injoignable() + " : le mode Vibe Code se règle sur le PC.", "jarvis"); return; }
+  const on = $("vibeTab").classList.contains("on");
+  vibeForce = Date.now() + 6000;
+  montrerVibe({ actif: !on, attente: false });
+  await handle(on ? "fin du mode vibe code" : "mode vibe code");
+  vibeForce = 0; refresh(true);
+});
 
 // ---------- boutons ----------
 // Feuilles du bas : le focus va dans la feuille, et revient au bouton d'origine à la fermeture.

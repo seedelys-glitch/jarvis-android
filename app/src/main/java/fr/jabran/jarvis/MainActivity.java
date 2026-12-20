@@ -443,6 +443,12 @@ public class MainActivity extends Activity {
         alertes.setChecked(prefs.getBoolean(AlertesTradingView.PREF, true));
         alertes.setPadding(0, 18, 0, 0);
         box.addView(alertes);
+        // 20/11 : trades de l'université (conversation Telegram « Jarvis Trades ») dits à voix haute
+        android.widget.CheckBox trades = new android.widget.CheckBox(this);
+        trades.setText("Dire à voix haute les entrées et sorties de trade de l'université (Telegram « Jarvis Trades »)");
+        trades.setChecked(prefs.getBoolean(AnnoncesTrades.PREF, true));
+        trades.setPadding(0, 12, 0, 0);
+        box.addView(trades);
         if (!acces) {
             android.widget.Button autoriser = new android.widget.Button(this);
             autoriser.setText("Autoriser Jarvis à lire les notifications");
@@ -519,6 +525,7 @@ public class MainActivity extends Activity {
                     int sel = pref.getSelectedItemPosition();
                     ed.putString("ia_pref", sel <= 0 ? "auto" : IA_IDS[sel - 1]);
                     ed.putBoolean(AlertesTradingView.PREF, alertes.isChecked());
+                    ed.putBoolean(AnnoncesTrades.PREF, trades.isChecked());
                     ed.putBoolean(EcouteJarvis.PREF, reveil.isChecked());
                     ed.putBoolean(Montre.PREF, montre.isChecked());
                     ed.apply();
@@ -693,6 +700,26 @@ public class MainActivity extends Activity {
             // alors que le PC répondait. Si le VPN est actif sur le téléphone, on laisse une 2e chance, plus longue.
             if (!ts.isEmpty() && tailscaleActif() && reachable(ts, PC_PORT, 5000)) return "http://" + ts + ":" + PC_PORT;
             return "";
+        }
+
+        /** 24/11 : pourquoi le PC n'est pas joint, pour le dire clairement à Jabran.
+         *  "vpn" = Tailscale n'est pas allumé sur le téléphone ; "adresse" = adresse Tailscale du PC pas encore connue ;
+         *  "pc" = Tailscale marche sur le téléphone mais le PC ne répond pas (endormi, éteint ou Jarvis arrêté). */
+        @JavascriptInterface
+        public String pourquoiSansPc() {
+            if (!tailscaleActif()) return "vpn";
+            if (prefs.getString("tailscale", "").isEmpty()) return "adresse";
+            return "pc";
+        }
+
+        /** Ouvre l'appli Tailscale du téléphone (pour l'allumer d'un geste). Faux si elle n'est pas installée. */
+        @JavascriptInterface
+        public boolean ouvrirTailscale() {
+            Intent i = getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn");
+            if (i == null) return false;
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            runOnUiThread(() -> { try { startActivity(i); } catch (Exception ignored) { } });
+            return true;
         }
 
         /** Même recherche que findPc, mais sans figer la page : la réponse revient dans window.__native. */

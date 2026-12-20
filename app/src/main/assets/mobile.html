@@ -62,6 +62,13 @@
   @keyframes rec { 50% { opacity: .15; } }
   .camtab svg.i { width: 19px; height: 19px; }
   .camtab.desktab .rec { display: none; }
+  /* 5.7 : trois onglets (Université 3D, Chefs d'agents, Positions) : plus serrés sur les petits écrans */
+  .tabs .camtab { min-width: 0; padding: 0 8px; gap: 6px; }
+  .tabs .camtab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 400px) { .tabs .camtab { font-size: 14px; letter-spacing: .03em; } .tabs .camtab svg.i { display: none; } }
+  .camtab.postab .rec { display: none; background: #5cc58c; box-shadow: 0 0 6px #5cc58c; }
+  .camtab.postab.en-position .rec { display: block; }
+  .camtab.postab::after { animation-delay: 1.5s; }
 
   /* en haut : mes équipes, le gold en petit à droite, puis journée et ruban (une carte qu'on peut replier) */
   .inst { margin: 0 12px; padding: 12px 14px 10px; border-radius: 18px; background: var(--verre); border: 1px solid var(--trait); }
@@ -195,6 +202,7 @@
   .sheet.cam-sheet { max-height: 94%; padding-top: 8px; }
   .cam-ecran { position: relative; margin: 0 -18px; background: #000; height: min(72vh, 640px); }
   .cam-ecran iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .fin-ecran { background: #020103; height: min(80vh, 720px); }
   .sheet.desk-sheet { max-height: 94%; display: flex; flex-direction: column; }
   .desk-chat { height: min(72vh, 640px); display: flex; }
   .desk-chat > .dk { flex: 1; }
@@ -327,6 +335,15 @@
   .sheet { background: linear-gradient(180deg, #1a0a0c, var(--nuit-2) 120px); border-top: 1px solid rgba(240, 210, 150, .28); }
   .handle { background: linear-gradient(90deg, var(--or), var(--braise-vive)); opacity: .7; }
   @media (prefers-reduced-motion: reduce) { .aurore { display: none; } }
+  /* 6.1 (15/12) : onglet « Vibe Code » = mode Vibe Code du PC ; allumé, il passe au VERT (et Jarvis aussi) */
+  .camtab.vibetab { color: #a8d9b9; border-color: rgba(61, 255, 138, .22); background: linear-gradient(180deg, rgba(40, 230, 110, .07), rgba(40, 230, 110, .02)); }
+  .camtab.vibetab .rec { display: none; }
+  .camtab.vibetab::after { animation-delay: 4.5s; }
+  .camtab.vibetab.on { color: #e6fff0; border-color: rgba(61, 255, 138, .8);
+    background: linear-gradient(180deg, rgba(40, 230, 110, .34), rgba(40, 230, 110, .1)); box-shadow: 0 0 18px rgba(40, 230, 110, .32); }
+  .camtab.vibetab.attente .rec { display: block; background: #3dff8a; box-shadow: 0 0 6px #3dff8a; }  /* dehors : écrans rangés au retour */
+  body.vibe .bar, body.vibe #mic, body.vibe .jarvis, body.vibe .typing { --braise: #1fc865; --braise-vive: #3dff8a; }
+  body.vibe { background: radial-gradient(120% 46% at 50% -10%, rgba(8, 120, 50, .38), transparent 70%); }
 </style>
 </head>
 <body class="nopc demarre">
@@ -369,6 +386,8 @@
 <div class="tabs">
   <button class="camtab needpc press" id="camTab" type="button" aria-label="Voir l'Université MGC en 3D"><i class="rec" aria-hidden="true"></i><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg><span>Université 3D</span></button>
   <button class="camtab desktab needpc press" id="deskTab" type="button" aria-label="Parler au chef de desk et au directeur"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg><span>Chefs d'agents</span></button>
+  <button class="camtab postab needpc press" id="posTab" type="button" aria-label="Voir si les traders sont en position et leurs résultats"><i class="rec pos-led" id="posLed" aria-hidden="true"></i><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span>Positions</span></button>
+  <button class="camtab vibetab needpc press" id="vibeTab" type="button" aria-pressed="false" aria-label="Mode Vibe Code : Claude à gauche, ChatGPT au milieu, Jarvis à droite, TradingView en haut"><i class="rec" aria-hidden="true"></i><span>Vibe Code</span></button>
 </div>
 
 <section class="inst" id="inst" aria-label="Mes équipes, gold et journée">
@@ -422,6 +441,7 @@
     <button type="submit" class="press">OK</button>
   </form>
   <div class="group c-violet"><h3>Chef d'orchestre</h3><div class="tiles">
+    <button type="button" class="press tile needpc" id="posBtn"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Positions des traders</button>
     <button type="button" class="press tile needpc" id="chefBtn"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>Mes agents</button>
     <button type="button" class="press tile needpc" id="camBtn"><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg>Caméra de l'université</button>
     <button type="button" class="press tile needpc" id="deskBtn"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>Chef de desk et directeur</button>
@@ -437,6 +457,11 @@
     <button type="button" class="press tile needpc" data-cmd="envoie-moi mes graphiques" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-photo"/></svg>Graphiques sur Telegram</button>
     <button type="button" class="press tile needpc" data-cmd="lance le desk sur le gold" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>Salle des marchés</button>
     <button type="button" class="press tile needpc" data-cmd="où en est le desk" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>Où en est la Salle</button>
+  </div></div>
+  <div class="group c-or"><h3>Finances VTC</h3><div class="tiles">
+    <button type="button" class="press tile needpc" data-cmd="journée VTC finie" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Journée VTC finie</button>
+    <button type="button" class="press tile needpc" id="finBtn"><svg class="i" aria-hidden="true"><use href="#i-day"/></svg>Mes finances</button>
+    <button type="button" class="press tile needpc" data-cmd="mes finances" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg>Point de mes dettes</button>
   </div></div>
   <div class="group c-cyan"><h3>Assistant</h3><div class="tiles">
     <button type="button" class="press tile needpc" data-cmd="mes rappels" data-pc="1"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>Mes rappels</button>
@@ -470,10 +495,24 @@
   <div class="row"><button type="button" data-close>Fermer</button></div>
 </div></div>
 
+<div class="modal" id="posModal"><div role="dialog" aria-modal="true" aria-labelledby="posTitre" tabindex="-1" class="sheet">
+  <div class="handle" aria-hidden="true"></div>
+  <h2 id="posTitre">Positions</h2>
+  <div id="posBody" aria-live="polite"></div>
+  <div class="row"><button type="button" data-close>Fermer</button></div>
+</div></div>
+
 <div class="modal" id="camModal"><div role="dialog" aria-modal="true" aria-label="Caméra de l'Université MGC" tabindex="-1" class="sheet cam-sheet">
   <div class="handle" aria-hidden="true"></div>
   <div class="cam-ecran" id="camEcran"></div>
   <div id="camListe" aria-live="polite"></div>
+  <div class="row"><button type="button" data-close>Fermer</button></div>
+</div></div>
+
+<div class="modal" id="finModal"><div role="dialog" aria-modal="true" aria-label="Mes finances VTC" tabindex="-1" class="sheet cam-sheet">
+  <div class="handle" aria-hidden="true"></div>
+  <div class="cam-ecran fin-ecran" id="finEcran"></div>
+  <div id="finMsg" aria-live="polite"></div>
   <div class="row"><button type="button" data-close>Fermer</button></div>
 </div></div>
 
@@ -514,6 +553,7 @@
 <script src="ruban.js"></script>
 <script src="tableau.js"></script>
 <script src="desk.js"></script>
+<script src="positions.js"></script>
 <script>
 // Menu déroulant des actions de Jarvis (écran du PC, appli web) : choisir une action sans parler.
 // Chaque action est une phrase envoyée à Jarvis, exactement comme si tu la disais.
@@ -548,6 +588,11 @@ const JARVIS_ACTIONS = [
     ["Annonces du jour", "les annonces du jour"],
     ["Dernières actus", "les dernières actus"],
     ["Heures de prière", "c'est quand la prière"],
+  ]],
+  ["Finances VTC", [
+    ["Journée VTC finie (récap du soir)", "journée VTC finie"],
+    ["Tableau de mes finances", "#finances"],
+    ["Point de mes dettes", "mes finances"],
   ]],
   ["Assistant", [
     ["Mes rappels", "mes rappels"],
@@ -742,13 +787,27 @@ function trouverPc() {
   if (!A.findPcAsync) return Promise.resolve(A.findPc() || "");   // ancienne appli : recherche bloquante
   return new Promise(res => { const id = "p" + (++seq); pending[id] = (r) => res(r.body || ""); A.findPcAsync(id); });
 }
+// 24/11 : dehors, dire POURQUOI le PC ne répond pas (Tailscale coupé sur le téléphone, ou PC endormi/éteint)
+let SANS_PC = "";
+function raisonSansPc() { try { return A.pourquoiSansPc ? A.pourquoiSansPc() : ""; } catch (e) { return ""; } }
+function explicationSansPc() {
+  if (SANS_PC === "vpn") return "Tailscale est coupé sur ton téléphone : sans lui, je ne peux pas joindre le PC depuis la 4G. Touche « Sans le PC » en haut pour l'ouvrir et l'allumer.";
+  if (SANS_PC === "adresse") return "Je ne connais pas encore l'adresse Tailscale du PC : ouvre l'appli une fois à la maison (Wi-Fi), je la retiens toute seule.";
+  if (SANS_PC === "pc") return "Tailscale marche sur ton téléphone, mais le PC ne répond pas : il est sûrement en vraie veille ou éteint (ou Jarvis s'est arrêté). Je marche sans lui.";
+  return "Le PC est éteint ou loin : je marche sans lui.";
+}
+function injoignable() {
+  return SANS_PC === "vpn" ? "Tailscale est coupé sur ton téléphone (touche « Sans le PC » en haut pour l'allumer)" : "Le PC est éteint ou injoignable";
+}
 function detectPc() {
   if (recherche) return recherche;   // une seule recherche à la fois
   recherche = trouverPc().then(adr => {
     PC = adr || null;
     $("dot").classList.toggle("on", !!PC);
     document.body.classList.toggle("nopc", !PC);
-    $("state").textContent = PC ? (PC.includes("100.") ? "PC à distance" : "PC à la maison") : "Sans le PC";
+    SANS_PC = PC ? "" : raisonSansPc();
+    $("state").textContent = PC ? (PC.includes("100.") ? "PC à distance" : "PC à la maison")
+      : (SANS_PC === "vpn" ? "Sans le PC · Tailscale coupé" : SANS_PC === "pc" ? "Sans le PC · PC endormi ?" : "Sans le PC");
     return PC;
   }).finally(() => { recherche = null; });
   return recherche;
@@ -1183,6 +1242,7 @@ async function majPc() {
       const ts = s.day && s.day.diag && s.day.diag.Tailscale;  // adresse Tailscale du PC : retenue pour la 4G
       if (ts && ts.ok && A.saveTailscale) A.saveTailscale(String(ts.detail || ""));
       $("state").textContent = s.asleep ? "Bureau en veille" : (PC.includes("100.") ? "PC à distance" : "PC à la maison");
+      if (Date.now() > vibeForce) montrerVibe(s.vibe);
     } catch (e) {
       DAY = null;
       if (e.message === "code") $("state").textContent = "Code à mettre à jour";
@@ -1191,6 +1251,27 @@ async function majPc() {
     }
   } else DAY = null;
 }
+
+// ---------- 6.1 : mode Vibe Code (vert) ----------
+// Le PC sait si tu es chez toi : l'appli le joint par le Wi-Fi de la maison (sinon par Tailscale, en 4G/5G).
+// Dehors, Jarvis passe en vert tout de suite et range ses écrans quand ton téléphone revient sur le Wi-Fi.
+let vibeForce = 0;   // juste après un appui : on garde la couleur choisie le temps que le PC confirme
+function montrerVibe(v) {
+  const on = !!(v && v.actif), t = $("vibeTab");
+  t.classList.toggle("on", on); t.setAttribute("aria-pressed", on ? "true" : "false");
+  document.body.classList.toggle("vibe", on);
+  t.classList.toggle("attente", on && !!v.attente);   // point vert qui clignote : écrans rangés à ton retour
+  t.title = on && v.attente ? "Vert : les écrans se rangent quand tu rentres (Wi-Fi de la maison)" : "";
+}
+$("vibeTab").addEventListener("click", async () => {
+  vibre();
+  if (!PC) { add(injoignable() + " : le mode Vibe Code se règle sur le PC.", "jarvis"); return; }
+  const on = $("vibeTab").classList.contains("on");
+  vibeForce = Date.now() + 6000;
+  montrerVibe({ actif: !on, attente: false });
+  await handle(on ? "fin du mode vibe code" : "mode vibe code");
+  vibeForce = 0; refresh(true);
+});
 
 // ---------- boutons ----------
 // Feuilles du bas : le focus va dans la feuille, et revient au bouton d'origine à la fermeture.
@@ -1213,12 +1294,17 @@ $("form").addEventListener("submit", (e) => { e.preventDefault(); const t = $("i
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-cmd]"); if (!b) return;
   vibre(); closeSheets();
-  if (b.dataset.pc && !PC) { add("Le PC est éteint ou injoignable. Touche « Plus », puis « Rallumer le PC ».", "jarvis"); return; }
+  if (b.dataset.pc && !PC) { add(injoignable() + ". Touche « Plus », puis « Rallumer le PC ».", "jarvis"); return; }
   handle(b.dataset.cmd);
 });
 $("voiceBtn").addEventListener("click", () => { speakOn = !speakOn; try { localStorage.setItem("voice", speakOn ? "1" : "0"); } catch (e) {} showVoice(); if (!speakOn) A.stopSpeak(); });
 $("setBtn").addEventListener("click", () => A.settings());
-$("link").addEventListener("click", async () => { $("state").textContent = "Recherche…"; await detectPc(); refresh(true); refreshEquipes(); });
+$("link").addEventListener("click", async () => {
+  if (!PC && SANS_PC === "vpn" && A.ouvrirTailscale) {   // Tailscale coupé : on l'ouvre, la recherche repart au retour
+    if (A.ouvrirTailscale()) { add("J'ouvre Tailscale : allume-le, puis reviens ici.", "jarvis"); return; }
+    add("L'appli Tailscale n'est pas sur ce téléphone : installe-la depuis le Play Store, avec le même compte que le PC.", "jarvis");
+  }
+  $("state").textContent = "Recherche…"; await detectPc(); refresh(true); refreshEquipes(); });
 // carte du haut repliable : plus de place pour la conversation (retenu d'une fois sur l'autre)
 function plier(oui) {
   $("inst").classList.toggle("plie", oui);
@@ -1231,7 +1317,7 @@ $("moreBtn").addEventListener("click", () => openSheet("moreModal"));
 // Chef d'orchestre : la liste des agents (sur le PC), avec leurs boutons
 async function openChef() {
   closeSheets();
-  if (!PC && !(await detectPc())) { add("Le PC est éteint ou injoignable : les agents tournent sur le PC.", "jarvis"); return; }
+  if (!PC && !(await detectPc())) { add(injoignable() + " : les agents tournent sur le PC.", "jarvis"); return; }
   openSheet("chefModal"); const body = $("chefBody"); body.textContent = "Chargement…";
   const act = async (id, action) => {
     const d = await pcApi("/api/agents", { id, action });
@@ -1244,7 +1330,7 @@ $("chefBtn").addEventListener("click", openChef);
 let CAM = null;
 async function openCam() {
   closeSheets();
-  if (!PC && !(await detectPc())) { add("Le PC est éteint ou injoignable : l'université est sur le PC.", "jarvis"); return; }
+  if (!PC && !(await detectPc())) { add(injoignable() + " : l'université est sur le PC.", "jarvis"); return; }
   openSheet("camModal");
   $("camEcran").textContent = ""; $("camListe").textContent = "Connexion à l'université…";
   try {
@@ -1264,7 +1350,7 @@ $("camBtn").addEventListener("click", openCam);
 let DESK = null;
 async function openDesk() {
   closeSheets();
-  if (!PC && !(await detectPc())) { add("Le PC est éteint ou injoignable : le chef de desk est sur le PC.", "jarvis"); return; }
+  if (!PC && !(await detectPc())) { add(injoignable() + " : le chef de desk est sur le PC.", "jarvis"); return; }
   openSheet("deskModal");
   if (DESK) DESK.detruire();
   DESK = DeskChat.creer($("deskChat"), {
@@ -1280,13 +1366,69 @@ new MutationObserver(() => { if (!$("deskModal").classList.contains("open") && D
   .observe($("deskModal"), { attributes: true, attributeFilter: ["class"] });
 $("deskTab").addEventListener("click", openDesk);
 $("deskBtn").addEventListener("click", openDesk);
+// Onglet Positions (5.7) : les traders de l'université sont-ils en position, et leurs résultats.
+// LECTURE SEULE : on lit /api/trading et /api/demo de l'université par le relais de Jarvis (même accès que la caméra).
+let UNIV = null, POS_MIN = null;
+async function univApi(chemin) {
+  for (let essai = 0; essai < 2; essai++) {
+    if (!UNIV) UNIV = (await pcApi("/api/universite/acces", {}, 8000)).chemin;   // « /universite/k/<jeton>/ »
+    const r = await nativeHttp("GET", PC + UNIV + chemin, {}, "", 15000);
+    if (r.status === 401) { UNIV = null; continue; }   // accès expiré : on en redemande un
+    if (r.status === 503) throw new Error("univ");
+    if (r.status !== 200) throw new Error("pc");
+    return JSON.parse(r.body);
+  }
+  throw new Error("pc");
+}
+async function majPositions(premiere) {
+  const body = $("posBody");
+  if (premiere) body.textContent = "Je regarde les positions…";
+  try {
+    const trading = await univApi("api/trading");
+    let demo = null; try { demo = await univApi("api/demo"); } catch (e) {}
+    let entraide = null; try { entraide = { messages: await univApi("api/messages") }; } catch (e) {}   // 27/11
+    Positions.dessiner(body, trading, demo, GOLD && GOLD.price, entraide);
+    $("posTab").classList.toggle("en-position", !!(trading.positions || []).length);
+  } catch (e) {
+    if (!premiere && body.querySelector(".ps")) return;   // on garde le dernier affichage si une mise à jour rate
+    body.textContent = e.message === "code" ? "Code de l'appli incorrect (Réglages)."
+      : e.message === "univ" ? "L'université ne tourne pas sur le PC pour l'instant."
+      : "Le PC ne répond pas (ou Jarvis n'est pas à jour).";
+  }
+}
+async function openPositions() {
+  closeSheets();
+  if (!PC && !(await detectPc())) { add(injoignable() + " : les positions des traders sont sur le PC.", "jarvis"); return; }
+  openSheet("posModal");
+  clearInterval(POS_MIN);
+  await majPositions(true);
+  POS_MIN = setInterval(() => { if (!document.hidden && $("posModal").classList.contains("open")) majPositions(false); }, 20000);
+}
+new MutationObserver(() => { if (!$("posModal").classList.contains("open")) { clearInterval(POS_MIN); POS_MIN = null; } })
+  .observe($("posModal"), { attributes: true, attributeFilter: ["class"] });
+$("posTab").addEventListener("click", openPositions);
+$("posBtn").addEventListener("click", openPositions);
+// 6.0 : Mes finances VTC = la page /finances du PC (journal\finances-vtc.json, la même que « Jarvis, je suis rentré »)
+async function openFinances() {
+  closeSheets();
+  if (!PC && !(await detectPc())) { add(injoignable() + " : tes finances sont gardées sur le PC.", "jarvis"); return; }
+  openSheet("finModal");
+  $("finEcran").textContent = ""; $("finMsg").textContent = "";
+  const f = document.createElement("iframe");
+  f.src = PC + "/finances#code=" + encodeURIComponent(A.code() || ""); f.title = "Mes finances VTC";
+  $("finEcran").appendChild(f);
+}
+$("finBtn").addEventListener("click", openFinances);
+new MutationObserver(() => { if (!$("finModal").classList.contains("open")) $("finEcran").textContent = ""; })
+  .observe($("finModal"), { attributes: true, attributeFilter: ["class"] });
 // Menu déroulant : une action choisie = la même phrase que si tu la disais
 fillActions($("actSel"));
 $("actForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const cmd = $("actSel").value; if (!cmd) return;
   $("actSel").selectedIndex = 0;
-  if (cmd === "#chef") openChef(); else if (cmd === "#bureau") openCam(); else if (cmd === "#desk") openDesk(); else handle(cmd);
+  if (cmd === "#chef") openChef(); else if (cmd === "#bureau") openCam(); else if (cmd === "#desk") openDesk();
+  else if (cmd === "#finances") openFinances(); else handle(cmd);
 });
 document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-close]")) closeSheets(); }));
 $("pcSleep").addEventListener("click", () => { closeSheets(); if (!PC) { add("Le PC est déjà éteint ou injoignable.", "jarvis"); return; } openSheet("sleepModal"); });
@@ -1412,7 +1554,7 @@ try { if (A.echelleTexte && A.echelleTexte() > 1.15) document.body.classList.add
 goldPrice().then(g => { if (g) montrerGold(g); }).catch(() => {});
 (async () => {
   await detectPc();
-  add(PC ? "Salam Jabran. Je suis connecté à ton PC." : "Salam Jabran. Le PC est éteint ou loin : je marche sans lui. Prix, actus, annonces et discussion fonctionnent.", "jarvis");
+  add(PC ? "Salam Jabran. Je suis connecté à ton PC." : "Salam Jabran. " + explicationSansPc() + " Prix, actus, annonces et discussion fonctionnent.", "jarvis");
   refresh(true); refreshEquipes();
   // une seule horloge ; rien ne tourne quand l'appli est cachée (batterie et données)
   let tour = 0;

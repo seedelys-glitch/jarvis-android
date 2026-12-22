@@ -48,13 +48,23 @@
   @keyframes souffle { 50% { box-shadow: 0 0 0 1.5px rgba(210, 167, 90, .45), 0 0 14px rgba(255, 74, 61, .65); } }
   .link { margin-left: auto; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 10px; border-radius: 999px;
     font-size: 13.5px; color: var(--cendre); white-space: nowrap; }
+  .link, #state { min-width: 0; }
+  #state { white-space: normal; overflow-wrap: anywhere; }
   .link:active { background: var(--verre); }
   .led { width: 8px; height: 8px; border-radius: 50%; background: #3a1214; flex: none; transition: background-color .3s, box-shadow .3s; }
   .led.on { background: var(--braise-vive); box-shadow: 0 0 8px var(--braise-vive); }
   .ib { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; color: rgba(242, 231, 226, .85); flex: none; }
   .ib:active { background: var(--verre); }
   .ib.off { color: var(--cendre); }
-  .tabs { display: flex; gap: 6px; padding: 4px 16px 8px; }
+  .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 4px 16px 8px; }
+  .tabs > button { grid-column: span 2; }
+  #modesTab, #vibeTab { grid-column: span 3; }
+  #modesTab { color: var(--or-clair); border-color: var(--or); }
+  #modesModal .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #modesModal .tile { min-height: 52px; justify-content: center; overflow-wrap: anywhere; }
+  #modesModal .tile:disabled { opacity: .5; }
+  #modesModal .tile:focus-visible { outline: 2px solid var(--or-clair); }
+  #modeRetour { min-height: 3em; margin-top: 16px; }
   .camtab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 12px;
     border-radius: 14px; font-family: "Barlow Condensed", sans-serif; font-weight: 500; font-size: 15px; letter-spacing: .06em;
     color: var(--or-clair); border: 1px solid rgba(210, 167, 90, .3); background: linear-gradient(180deg, rgba(210, 167, 90, .1), rgba(210, 167, 90, .03)); }
@@ -62,10 +72,10 @@
   @keyframes rec { 50% { opacity: .15; } }
   .camtab svg.i { width: 19px; height: 19px; }
   .camtab.desktab .rec { display: none; }
-  /* 5.7 : trois onglets (Université 3D, Chefs d'agents, Positions) : plus serrés sur les petits écrans */
+  /* Trois raccourcis en haut, Modes et Vibe Code juste dessous. */
   .tabs .camtab { min-width: 0; padding: 0 8px; gap: 6px; }
-  .tabs .camtab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  @media (max-width: 400px) { .tabs .camtab { font-size: 14px; letter-spacing: .03em; } .tabs .camtab svg.i { display: none; } }
+  .tabs .camtab span { overflow-wrap: anywhere; line-height: 1.15; }
+  @media (max-width: 480px) { .tabs .camtab { font-size: 14px; letter-spacing: .03em; } .tabs .camtab:not(#modesTab) svg.i { display: none; } }
   .camtab.postab .rec { display: none; background: #5cc58c; box-shadow: 0 0 6px #5cc58c; }
   .camtab.postab.en-position .rec { display: block; }
   .camtab.postab::after { animation-delay: 1.5s; }
@@ -387,6 +397,7 @@
   <button class="camtab needpc press" id="camTab" type="button" aria-label="Voir l'Université MGC en 3D"><i class="rec" aria-hidden="true"></i><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg><span>Université 3D</span></button>
   <button class="camtab desktab needpc press" id="deskTab" type="button" aria-label="Parler au chef de desk et au directeur"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg><span>Chefs d'agents</span></button>
   <button class="camtab postab needpc press" id="posTab" type="button" aria-label="Voir si les traders sont en position et leurs résultats"><i class="rec pos-led" id="posLed" aria-hidden="true"></i><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span>Positions</span></button>
+  <button class="camtab press" id="modesTab" type="button" aria-haspopup="dialog" aria-controls="modesModal"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3M7 21h10M10 4v14M10 11h12"/></svg><span>Modes</span></button>
   <button class="camtab vibetab needpc press" id="vibeTab" type="button" aria-pressed="false" aria-label="Mode Vibe Code : Claude à gauche, ChatGPT au milieu, Jarvis à droite, TradingView en haut"><i class="rec" aria-hidden="true"></i><span>Vibe Code</span></button>
 </div>
 
@@ -432,6 +443,28 @@
   <button type="button" id="mic" class="press" aria-label="Parler à Jarvis" aria-pressed="false"><i class="halo" aria-hidden="true"></i><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></button>
 </form>
 </footer>
+
+<div class="modal" id="modesModal"><div role="dialog" aria-modal="true" aria-labelledby="modesTitre" tabindex="-1" class="sheet">
+  <div class="handle" aria-hidden="true"></div>
+  <h2 id="modesTitre">Modes du PC</h2>
+  <div class="group c-or"><h3>Bureau</h3><div class="tiles">
+    <button class="press tile" type="button" data-mode="mode trading">Trading</button>
+    <button class="press tile" type="button" data-mode="mode vibe code">Vibe Code</button>
+    <button class="press tile" type="button" data-mode="range les écrans">Ranger les écrans</button>
+    <button class="press tile" type="button" data-mode="fin du mode vibe code">Quitter Vibe Code</button>
+  </div></div>
+  <div class="group c-cyan"><h3>Cinéma</h3><div class="tiles">
+    <button class="press tile" type="button" data-mode="mode cinéma">Cinéma · 1 écran</button>
+    <button class="press tile" type="button" data-mode="grand cinéma">Grand cinéma · 2 écrans</button>
+    <button class="press tile" type="button" data-mode="mode normal" style="grid-column: 1 / -1">Mode normal · quitter le cinéma</button>
+  </div></div>
+  <div class="group c-violet"><h3>Concentration</h3><div class="tiles">
+    <button class="press tile" type="button" data-mode="mode concentration">Se concentrer</button>
+    <button class="press tile" type="button" data-mode="fin de la concentration">Fin de la concentration</button>
+  </div></div>
+  <p id="modeRetour" role="status"></p>
+  <div class="row"><button type="button" data-close>Fermer</button></div>
+</div></div>
 
 <div class="modal" id="moreModal"><div role="dialog" aria-modal="true" aria-labelledby="moreTitre" tabindex="-1" class="sheet">
   <div class="handle" aria-hidden="true"></div>
@@ -1314,6 +1347,35 @@ function plier(oui) {
 try { plier(localStorage.getItem("plie") === "1"); } catch (e) {}
 $("fold").addEventListener("click", () => { const oui = !$("inst").classList.contains("plie"); plier(oui); try { localStorage.setItem("plie", oui ? "1" : "0"); } catch (e) {} });
 $("moreBtn").addEventListener("click", () => openSheet("moreModal"));
+$("modesTab").addEventListener("click", () => {
+  vibre();
+  if (!$("vibeTab").disabled) $("modeRetour").textContent = PC ? "Choisis un mode." : injoignable();
+  openSheet("modesModal");
+});
+// Une demande à la fois, sans repli vers une IA si la connexion se coupe.
+$("modesModal").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-mode]");
+  if (!b || b.disabled) return;
+  const retour = $("modeRetour");
+  const boutons = document.querySelectorAll("#modesModal [data-mode], #vibeTab");
+  boutons.forEach(x => x.disabled = true);
+  vibre();
+  retour.textContent = b.textContent + "…";
+  try {
+    if (!PC && !(await detectPc())) { retour.textContent = injoignable(); return; }
+    const r = await pcApi("/api/cmd", { text: b.dataset.mode });
+    retour.textContent = (r.replies || []).filter(Boolean).join(" ") ||
+      (r.done ? "Commande reçue par le PC." : "Le PC n’a pas reconnu ce mode.");
+    refresh(true);
+  } catch (err) {
+    retour.textContent = err.message === "code" ? "Vérifie le code du PC dans les réglages." :
+      err.message === "bloque" ? "Accès bloqué pendant 15 minutes." : "Pas de réponse du PC. Vérifie tes écrans avant de réessayer.";
+  } finally {
+    boutons.forEach(x => x.disabled = false);
+    if ($("modesModal").classList.contains("open")) retour.scrollIntoView({ block: "nearest" });
+    else add(retour.textContent, "jarvis");
+  }
+});
 // Chef d'orchestre : la liste des agents (sur le PC), avec leurs boutons
 async function openChef() {
   closeSheets();

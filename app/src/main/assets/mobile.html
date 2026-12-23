@@ -354,6 +354,24 @@
   .camtab.vibetab.attente .rec { display: block; background: #3dff8a; box-shadow: 0 0 6px #3dff8a; }  /* dehors : écrans rangés au retour */
   body.vibe .bar, body.vibe #mic, body.vibe .jarvis, body.vibe .typing { --braise: #1fc865; --braise-vive: #3dff8a; }
   body.vibe { background: radial-gradient(120% 46% at 50% -10%, rgba(8, 120, 50, .38), transparent 70%); }
+  /* 6.5 (23/12) : accueil allégé, la conversation a la place.
+     Les onglets tiennent sur UNE ligne (on glisse pour voir la suite) ; la carte repliée = une seule ligne (Mes équipes + gold). */
+  .tabs { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 2px 16px 8px;
+    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs > button, #modesTab, #vibeTab { flex: none; grid-column: auto; }
+  .tabs .camtab { min-height: 38px; padding: 0 13px; font-size: 14px; letter-spacing: .03em; white-space: nowrap; }
+  .tabs .camtab span { overflow-wrap: normal; }
+  .tabs .camtab svg.i { width: 17px; height: 17px; }
+  .tabs .camtab:not(#modesTab) svg.i { display: none; }
+  .tabs::after { content: ""; flex: none; width: 24px; }
+  #modesTab { order: -3; } #equipeTab { order: -2; } #vibeTab { order: -1; }   /* les plus utilisés d'abord */
+  .inst.plie { padding: 9px 14px; cursor: pointer; }
+  .inst.plie .price-row { margin: 0; padding-right: 34px; }
+  .inst.plie .teams { display: none; }
+  .inst.plie .price { font-size: 22px; }
+  .inst.plie .fold { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 40px; min-height: 40px; margin: 0; }
+  .inst.plie .fold span { display: none; }
 </style>
 </head>
 <body class="nopc demarre">
@@ -1352,9 +1370,12 @@ $("link").addEventListener("click", async () => {
 function plier(oui) {
   $("inst").classList.toggle("plie", oui);
   $("fold").setAttribute("aria-expanded", String(!oui));
-  $("fold").querySelector("span").textContent = oui ? "Journée et ruban" : "Replier";
+  $("fold").querySelector("span").textContent = oui ? "Déplier" : "Replier";
+  $("fold").setAttribute("aria-label", oui ? "Déplier : équipes, journée et ruban" : "Replier");
 }
 try { plier(localStorage.getItem("plie") === "1"); } catch (e) {}
+// carte repliée : un appui n'importe où dessus la déplie
+$("inst").addEventListener("click", (e) => { if ($("inst").classList.contains("plie") && !e.target.closest("#fold")) $("fold").click(); });
 $("fold").addEventListener("click", () => { const oui = !$("inst").classList.contains("plie"); plier(oui); try { localStorage.setItem("plie", oui ? "1" : "0"); } catch (e) {} });
 $("moreBtn").addEventListener("click", () => openSheet("moreModal"));
 $("modesTab").addEventListener("click", () => {

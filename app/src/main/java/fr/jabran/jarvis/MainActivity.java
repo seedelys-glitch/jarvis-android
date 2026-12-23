@@ -136,14 +136,29 @@ public class MainActivity extends Activity {
                 camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 PhotoProvider.fichier(MainActivity.this).delete();
                 Intent choix;
+                // 6.4 (23/12) : la page L'équipe accepte aussi les vidéos, et plusieurs fichiers d'un coup
+                boolean video = false;
+                if (params != null && params.getAcceptTypes() != null) {
+                    for (String t : params.getAcceptTypes()) if (t != null && t.contains("video")) video = true;
+                }
                 if (params != null && params.isCaptureEnabled()) {
                     choix = camera;
                 } else {
                     Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
-                    i.setType("image/*");
-                    choix = Intent.createChooser(i, "Image à analyser");
-                    choix.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{camera});
+                    if (video) {
+                        i.setType("*/*");
+                        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+                    } else {
+                        i.setType("image/*");
+                    }
+                    if (params != null && params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    }
+                    choix = Intent.createChooser(i, video ? "Photo ou vidéo" : "Image à analyser");
+                    choix.putExtra(Intent.EXTRA_INITIAL_INTENTS, video
+                            ? new Intent[]{camera, new Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)}
+                            : new Intent[]{camera});
                 }
                 try {
                     startActivityForResult(choix, PICK_IMAGE);
@@ -883,6 +898,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void stopSpeak() {
             if (ttsReady) { synchronized (MainActivity.this) { parolesEnCours = 0; } tts.stop(); }
+        }
+
+        /** 6.4 (23/12) : appel avec L'équipe : chaque IA a sa voix (ton et vitesse), lue à la suite. */
+        @JavascriptInterface
+        public void speakAvec(String text, float ton, float vitesse) {
+            if (!ttsReady || text == null) return;
+            synchronized (MainActivity.this) {
+                parolesEnCours++;
+                tts.setPitch(Math.max(0.5f, Math.min(2f, ton)));
+                tts.setSpeechRate(Math.max(0.5f, Math.min(2f, vitesse)));
+                if (tts.speak(text, TextToSpeech.QUEUE_ADD, null, "e" + System.nanoTime()) != TextToSpeech.SUCCESS) paroleFinie();
+                tts.setPitch(1f);
+                tts.setSpeechRate(1f);
+            }
+        }
+
+        /** Vrai tant que le téléphone parle encore (l'appel attend la fin avant de réécouter). */
+        @JavascriptInterface
+        public boolean enTrainDeParler() {
+            return ttsReady && (parolesEnCours > 0 || tts.isSpeaking());
         }
 
         /** Reconnaissance vocale du téléphone ; le texte revient dans window.__onSpeech. */

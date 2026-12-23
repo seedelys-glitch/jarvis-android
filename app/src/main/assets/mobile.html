@@ -1510,6 +1510,25 @@ async function openEquipe() {
       : "Le PC ne répond pas (ou Jarvis n'est pas encore à jour pour L'équipe).";
   }
 }
+// 6.4 (23/12) : la page L'équipe demande à l'appli le micro (dictée, appel) et la voix du téléphone (réponses lues).
+// Seulement depuis la fenêtre L'équipe ouverte par l'appli, et réponse seulement à l'adresse de ce PC.
+window.addEventListener("message", (e) => {
+  const f = $("equipeEcran").querySelector("iframe");
+  if (!f || e.source !== f.contentWindow || !PC || e.origin !== new URL(PC).origin) return;
+  const d = e.data || {}, rep = (x) => f.contentWindow.postMessage({ n: d.n, ...x }, e.origin);
+  if (d.jarvis === "bonjour") { f.contentWindow.postMessage({ jarvis: "app" }, e.origin); return; }
+  if (d.jarvis === "dicter") {
+    const avant = window.__onSpeech;
+    window.__onSpeech = (t, err) => { window.__onSpeech = avant; ecoute(false); rep({ texte: t || "", erreur: err || "" }); };
+    A.stopSpeak(); vibre(); A.listen();
+  } else if (d.jarvis === "dire") {
+    const t = String(d.texte || "").slice(0, 1500);
+    if (A.speakAvec) A.speakAvec(t, Number(d.ton) || 1, Number(d.vitesse) || 1); else A.speak(t);
+    rep({ ok: true });
+  } else if (d.jarvis === "parle?") {
+    rep({ oui: A.enTrainDeParler ? !!A.enTrainDeParler() : false });
+  } else if (d.jarvis === "taire") { A.stopSpeak(); rep({ ok: true }); }
+});
 $("equipeTab").addEventListener("click", openEquipe);
 $("equipeBtn").addEventListener("click", openEquipe);
 new MutationObserver(() => { if (!$("equipeModal").classList.contains("open")) $("equipeEcran").textContent = ""; })

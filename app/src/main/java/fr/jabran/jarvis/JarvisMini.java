@@ -10,7 +10,7 @@ import android.widget.RemoteViews;
 /**
  * Petit widget à 3 boutons (23/12/2026, demande de Jabran : « un widget où je peux parler directement, envoyer une
  * photo et changer de mode, qui rentre dans cet espace ») : 2 cases de large par défaut, on peut l'étirer.
- * Parler = comme « Eh Jarvis » ; Photo = l'appareil photo ou la galerie, puis Jarvis analyse ; Modes = les modes du PC.
+ * Parler = comme « Eh Jarvis » ; Photo = l'appareil photo ou la galerie, puis Jarvis analyse ; Modes = les modes du PC ; Équipe = la page L'équipe.
  */
 public class JarvisMini extends AppWidgetProvider {
     static final String EXTRA_WIDGET = "widget";
@@ -27,6 +27,7 @@ public class JarvisMini extends AppWidgetProvider {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         v.setOnClickPendingIntent(R.id.mini_photo, ouvrir(c, 51, "photo"));
         v.setOnClickPendingIntent(R.id.mini_modes, ouvrir(c, 52, "modes"));
+        v.setOnClickPendingIntent(R.id.mini_equipe, ouvrir(c, 53, "equipe"));
         return v;
     }
 

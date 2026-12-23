@@ -1633,6 +1633,7 @@ $("photoFile").addEventListener("change", async (e) => {
 // 6.5 (23/12) : petit widget « Parler · Photo · Modes » de l'écran d'accueil. La photo arrive déjà réduite par l'appli.
 window.__widget = (quoi) => {
   if (quoi === "modes") { closeSheets(); openSheet("modesModal"); }
+  else if (quoi === "equipe") openEquipe();
 };
 window.__photoWidget = async (dataUrl) => {
   try { await analyserPhoto(await (await fetch(dataUrl)).blob()); } catch (e) { add("Je n'arrive pas à ouvrir cette photo.", "jarvis"); }

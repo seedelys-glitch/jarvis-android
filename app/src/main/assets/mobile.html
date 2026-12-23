@@ -1607,6 +1607,16 @@ $("regarde").addEventListener("click", () => {
 });
 $("photoFile").addEventListener("change", async (e) => {
   const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) { regardeQ = ""; return; }
+  await analyserPhoto(f);
+});
+// 6.5 (23/12) : petit widget « Parler · Photo · Modes » de l'écran d'accueil. La photo arrive déjà réduite par l'appli.
+window.__widget = (quoi) => {
+  if (quoi === "modes") { closeSheets(); openSheet("modesModal"); }
+};
+window.__photoWidget = async (dataUrl) => {
+  try { await analyserPhoto(await (await fetch(dataUrl)).blob()); } catch (e) { add("Je n'arrive pas à ouvrir cette photo.", "jarvis"); }
+};
+async function analyserPhoto(f) {
   let url;
   try { url = await shrink(f); } catch (err) { add("Je n'arrive pas à ouvrir cette image.", "jarvis"); return; }
   const mine = add("", "me"); const im = document.createElement("img"); im.src = url; im.alt = "Image envoyée"; mine.appendChild(im);
@@ -1628,7 +1638,7 @@ $("photoFile").addEventListener("change", async (e) => {
   wait.remove();
   if (!replies.length) replies = ["Je n'ai pas réussi à lire l'image."];
   for (const r of replies) { add(r, "jarvis"); say(r.split(/(?<=[.!?])\s/).slice(0, 2).join(" ")); }
-});
+}
 
 // micro : reconnaissance vocale du téléphone (marche aussi en 4G)
 function ecoute(oui) {

@@ -74,6 +74,9 @@ public class MainActivity extends Activity {
     private SpeechRecognizer recognizer;
     private ValueCallback<Uri[]> fileCallback;   // choix d'une image (bouton photo de la page)
     private static final int PICK_IMAGE = 42;
+    private static final int PHOTO_WIDGET = 43;   // bouton Photo du petit widget (JarvisMini)
+    private String widgetEnAttente = null;        // « modes » arrivé avant la fin du chargement de la page
+    private String photoEnAttente = null;         // photo du widget arrivée avant la fin du chargement
 
     // « Eh Jarvis » (EcouteJarvis.java) : la commande entendue arrive ici, même appli derrière le GPS
     static final String EXTRA_VOIX = "voix";
@@ -114,6 +117,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageChargee = true;
+                if (widgetEnAttente != null) { String w = widgetEnAttente; widgetEnAttente = null; widgetVersPage(w); }
+                if (photoEnAttente != null) { String u = photoEnAttente; photoEnAttente = null; envoyerPhotoPage(u); }
                 if (voixEnAttente != null) { String c = voixEnAttente; voixEnAttente = null; commandeVocale(c); }
             }
         });
@@ -202,6 +207,14 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == PHOTO_WIDGET) {
+            if (resultCode == RESULT_OK) {
+                Uri u = data != null ? data.getData() : null;
+                if (u == null && PhotoProvider.fichier(this).length() > 0) u = PhotoProvider.URI;
+                if (u != null) photoVersPage(u);
+            }
+            return;
+        }
         if (requestCode == PICK_IMAGE) {
             if (fileCallback != null) {
                 Uri[] choisi = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
@@ -254,6 +267,12 @@ public class MainActivity extends Activity {
 
     /** Ouverte par « Eh Jarvis » : par-dessus l'écran verrouillé, et la commande part tout de suite. */
     private void lireIntent(Intent i) {
+        String widget = i != null ? i.getStringExtra(JarvisMini.EXTRA_WIDGET) : null;
+        if (widget != null) {   // 23/12 : petit widget « Parler · Photo · Modes »
+            i.removeExtra(JarvisMini.EXTRA_WIDGET);
+            if ("photo".equals(widget)) photoDuWidget(); else widgetVersPage(widget);
+            return;
+        }
         if (i != null && i.getBooleanExtra(EXTRA_VENIR, false)) {
             i.removeExtra(EXTRA_VENIR);
             ouverteParLaVoix = true;
@@ -266,6 +285,51 @@ public class MainActivity extends Activity {
         ouverteParLaVoix = true;
         if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
         commandeVocale(cmd);
+    }
+
+    private void widgetVersPage(String quoi) {
+        if (!pageChargee) { widgetEnAttente = quoi; return; }
+        web.evaluateJavascript("window.__widget && window.__widget(" + JSONObject.quote(quoi) + ")", null);
+    }
+
+    /** Bouton Photo du widget : appareil photo ou galerie, puis la photo (réduite à 1600 px) va à la page. */
+    private void photoDuWidget() {
+        Intent camera = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+        camera.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, PhotoProvider.URI);
+        camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        PhotoProvider.fichier(this).delete();
+        Intent galerie = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+        Intent choix = Intent.createChooser(galerie, "Photo pour Jarvis");
+        choix.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{camera});
+        try { startActivityForResult(choix, PHOTO_WIDGET); } catch (Exception ignored) { }
+    }
+
+    private void envoyerPhotoPage(String url) {
+        web.evaluateJavascript("window.__photoWidget && window.__photoWidget(" + JSONObject.quote(url) + ")", null);
+    }
+
+    private void photoVersPage(Uri uri) {
+        new Thread(() -> {
+            try {
+                android.content.ContentResolver cr = getContentResolver();
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                try (java.io.InputStream in = cr.openInputStream(uri)) { android.graphics.BitmapFactory.decodeStream(in, null, o); }
+                int ech = 1;
+                while (Math.max(o.outWidth, o.outHeight) / (ech * 2) >= 1600) ech *= 2;
+                o = new android.graphics.BitmapFactory.Options();
+                o.inSampleSize = ech;
+                android.graphics.Bitmap b;
+                try (java.io.InputStream in = cr.openInputStream(uri)) { b = android.graphics.BitmapFactory.decodeStream(in, null, o); }
+                if (b == null) return;
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out);
+                String url = "data:image/jpeg;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
+                runOnUiThread(() -> { if (pageChargee) envoyerPhotoPage(url); else photoEnAttente = url; });
+            } catch (Exception e) {
+                android.util.Log.w("JarvisWidget", "photo du widget : " + e);
+            }
+        }, "photo-widget").start();
     }
 
     // ------------------------------------------------------------------ « Eh Jarvis » : appelé par EcouteJarvis

@@ -397,6 +397,7 @@
   <button class="camtab needpc press" id="camTab" type="button" aria-label="Voir l'Université MGC en 3D"><i class="rec" aria-hidden="true"></i><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg><span>Université 3D</span></button>
   <button class="camtab desktab needpc press" id="deskTab" type="button" aria-label="Parler au chef de desk et au directeur"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg><span>Chefs d'agents</span></button>
   <button class="camtab postab needpc press" id="posTab" type="button" aria-label="Voir si les traders sont en position et leurs résultats"><i class="rec pos-led" id="posLed" aria-hidden="true"></i><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span>Positions</span></button>
+  <button class="camtab desktab needpc press" id="equipeTab" type="button" aria-label="Voir L'équipe : Claude, ChatGPT, Gemini et Jarvis"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg><span>L'équipe</span></button>
   <button class="camtab press" id="modesTab" type="button" aria-haspopup="dialog" aria-controls="modesModal"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3M7 21h10M10 4v14M10 11h12"/></svg><span>Modes</span></button>
   <button class="camtab vibetab needpc press" id="vibeTab" type="button" aria-pressed="false" aria-label="Mode Vibe Code : Claude à gauche, ChatGPT au milieu, Jarvis à droite, TradingView en haut"><i class="rec" aria-hidden="true"></i><span>Vibe Code</span></button>
 </div>
@@ -475,6 +476,7 @@
   </form>
   <div class="group c-violet"><h3>Chef d'orchestre</h3><div class="tiles">
     <button type="button" class="press tile needpc" id="posBtn"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Positions des traders</button>
+    <button type="button" class="press tile needpc" id="equipeBtn"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>L'équipe (Claude, ChatGPT, Gemini)</button>
     <button type="button" class="press tile needpc" id="chefBtn"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>Mes agents</button>
     <button type="button" class="press tile needpc" id="camBtn"><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg>Caméra de l'université</button>
     <button type="button" class="press tile needpc" id="deskBtn"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>Chef de desk et directeur</button>
@@ -549,6 +551,13 @@
   <div class="row"><button type="button" data-close>Fermer</button></div>
 </div></div>
 
+<div class="modal" id="equipeModal"><div role="dialog" aria-modal="true" aria-label="L'équipe : Claude, ChatGPT, Gemini et Jarvis" tabindex="-1" class="sheet cam-sheet">
+  <div class="handle" aria-hidden="true"></div>
+  <div class="cam-ecran fin-ecran" id="equipeEcran"></div>
+  <div id="equipeMsg" aria-live="polite"></div>
+  <div class="row"><button type="button" data-close>Fermer</button></div>
+</div></div>
+
 <div class="modal" id="newsModal"><div role="dialog" aria-modal="true" aria-labelledby="newsTitre" tabindex="-1" class="sheet">
   <div class="handle" aria-hidden="true"></div>
   <h2 id="newsTitre">Actus du gold</h2>
@@ -594,6 +603,7 @@
 const JARVIS_ACTIONS = [
   ["Chef d'orchestre", [
     ["Voir tous mes agents", "#chef"],
+    ["L'équipe (Claude, ChatGPT, Gemini, Jarvis)", "#equipe"],
     ["Caméra de l'université (3D)", "#bureau"],
     ["Parler au directeur et au desk", "#desk"],
     ["État de mes agents", "état de mes agents"],
@@ -1483,6 +1493,27 @@ async function openFinances() {
 $("finBtn").addEventListener("click", openFinances);
 new MutationObserver(() => { if (!$("finModal").classList.contains("open")) $("finEcran").textContent = ""; })
   .observe($("finModal"), { attributes: true, attributeFilter: ["class"] });
+// 6.3 (23/12) : L'équipe = la page L'équipe du PC (Claude, ChatGPT, Gemini et Jarvis), relayée par Jarvis.
+// Jarvis donne un accès de 12 h contre le code de l'appli (jamais mis dans l'adresse), comme la caméra de l'université.
+async function openEquipe() {
+  closeSheets();
+  if (!PC && !(await detectPc())) { add(injoignable() + " : L'équipe est sur le PC.", "jarvis"); return; }
+  openSheet("equipeModal");
+  $("equipeEcran").textContent = ""; $("equipeMsg").textContent = "Connexion à L'équipe…";
+  try {
+    const r = await pcApi("/api/equipe/acces", {}, 8000);
+    if (!r || !r.chemin) throw new Error("vieux");
+    const f = document.createElement("iframe"); f.src = PC + r.chemin; f.title = "L'équipe";
+    $("equipeEcran").appendChild(f); $("equipeMsg").textContent = "";
+  } catch (e) {
+    $("equipeMsg").textContent = e.message === "code" ? "Code de l'appli incorrect (Réglages)."
+      : "Le PC ne répond pas (ou Jarvis n'est pas encore à jour pour L'équipe).";
+  }
+}
+$("equipeTab").addEventListener("click", openEquipe);
+$("equipeBtn").addEventListener("click", openEquipe);
+new MutationObserver(() => { if (!$("equipeModal").classList.contains("open")) $("equipeEcran").textContent = ""; })
+  .observe($("equipeModal"), { attributes: true, attributeFilter: ["class"] });
 // Menu déroulant : une action choisie = la même phrase que si tu la disais
 fillActions($("actSel"));
 $("actForm").addEventListener("submit", (e) => {
@@ -1490,7 +1521,7 @@ $("actForm").addEventListener("submit", (e) => {
   const cmd = $("actSel").value; if (!cmd) return;
   $("actSel").selectedIndex = 0;
   if (cmd === "#chef") openChef(); else if (cmd === "#bureau") openCam(); else if (cmd === "#desk") openDesk();
-  else if (cmd === "#finances") openFinances(); else handle(cmd);
+  else if (cmd === "#finances") openFinances(); else if (cmd === "#equipe") openEquipe(); else handle(cmd);
 });
 document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-close]")) closeSheets(); }));
 $("pcSleep").addEventListener("click", () => { closeSheets(); if (!PC) { add("Le PC est déjà éteint ou injoignable.", "jarvis"); return; } openSheet("sleepModal"); });

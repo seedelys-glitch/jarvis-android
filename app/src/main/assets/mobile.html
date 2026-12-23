@@ -354,6 +354,24 @@
   .camtab.vibetab.attente .rec { display: block; background: #3dff8a; box-shadow: 0 0 6px #3dff8a; }  /* dehors : écrans rangés au retour */
   body.vibe .bar, body.vibe #mic, body.vibe .jarvis, body.vibe .typing { --braise: #1fc865; --braise-vive: #3dff8a; }
   body.vibe { background: radial-gradient(120% 46% at 50% -10%, rgba(8, 120, 50, .38), transparent 70%); }
+  /* 6.5 (23/12) : accueil allégé, la conversation a la place.
+     Les onglets tiennent sur UNE ligne (on glisse pour voir la suite) ; la carte repliée = une seule ligne (Mes équipes + gold). */
+  .tabs { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 2px 16px 8px;
+    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs > button, #modesTab, #vibeTab { flex: none; grid-column: auto; }
+  .tabs .camtab { min-height: 38px; padding: 0 13px; font-size: 14px; letter-spacing: .03em; white-space: nowrap; }
+  .tabs .camtab span { overflow-wrap: normal; }
+  .tabs .camtab svg.i { width: 17px; height: 17px; }
+  .tabs .camtab:not(#modesTab) svg.i { display: none; }
+  .tabs::after { content: ""; flex: none; width: 24px; }
+  #modesTab { order: -3; } #equipeTab { order: -2; } #vibeTab { order: -1; }   /* les plus utilisés d'abord */
+  .inst.plie { padding: 9px 14px; cursor: pointer; }
+  .inst.plie .price-row { margin: 0; padding-right: 34px; }
+  .inst.plie .teams { display: none; }
+  .inst.plie .price { font-size: 22px; }
+  .inst.plie .fold { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 40px; min-height: 40px; margin: 0; }
+  .inst.plie .fold span { display: none; }
 </style>
 </head>
 <body class="nopc demarre">
@@ -397,6 +415,7 @@
   <button class="camtab needpc press" id="camTab" type="button" aria-label="Voir l'Université MGC en 3D"><i class="rec" aria-hidden="true"></i><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg><span>Université 3D</span></button>
   <button class="camtab desktab needpc press" id="deskTab" type="button" aria-label="Parler au chef de desk et au directeur"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg><span>Chefs d'agents</span></button>
   <button class="camtab postab needpc press" id="posTab" type="button" aria-label="Voir si les traders sont en position et leurs résultats"><i class="rec pos-led" id="posLed" aria-hidden="true"></i><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg><span>Positions</span></button>
+  <button class="camtab desktab needpc press" id="equipeTab" type="button" aria-label="Voir L'équipe : Claude, ChatGPT, Gemini et Jarvis"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg><span>L'équipe</span></button>
   <button class="camtab press" id="modesTab" type="button" aria-haspopup="dialog" aria-controls="modesModal"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3M7 21h10M10 4v14M10 11h12"/></svg><span>Modes</span></button>
   <button class="camtab vibetab needpc press" id="vibeTab" type="button" aria-pressed="false" aria-label="Mode Vibe Code : Claude à gauche, ChatGPT au milieu, Jarvis à droite, TradingView en haut"><i class="rec" aria-hidden="true"></i><span>Vibe Code</span></button>
 </div>
@@ -475,6 +494,7 @@
   </form>
   <div class="group c-violet"><h3>Chef d'orchestre</h3><div class="tiles">
     <button type="button" class="press tile needpc" id="posBtn"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Positions des traders</button>
+    <button type="button" class="press tile needpc" id="equipeBtn"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>L'équipe (Claude, ChatGPT, Gemini)</button>
     <button type="button" class="press tile needpc" id="chefBtn"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>Mes agents</button>
     <button type="button" class="press tile needpc" id="camBtn"><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg>Caméra de l'université</button>
     <button type="button" class="press tile needpc" id="deskBtn"><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg>Chef de desk et directeur</button>
@@ -549,6 +569,13 @@
   <div class="row"><button type="button" data-close>Fermer</button></div>
 </div></div>
 
+<div class="modal" id="equipeModal"><div role="dialog" aria-modal="true" aria-label="L'équipe : Claude, ChatGPT, Gemini et Jarvis" tabindex="-1" class="sheet cam-sheet">
+  <div class="handle" aria-hidden="true"></div>
+  <div class="cam-ecran fin-ecran" id="equipeEcran"></div>
+  <div id="equipeMsg" aria-live="polite"></div>
+  <div class="row"><button type="button" data-close>Fermer</button></div>
+</div></div>
+
 <div class="modal" id="newsModal"><div role="dialog" aria-modal="true" aria-labelledby="newsTitre" tabindex="-1" class="sheet">
   <div class="handle" aria-hidden="true"></div>
   <h2 id="newsTitre">Actus du gold</h2>
@@ -594,6 +621,7 @@
 const JARVIS_ACTIONS = [
   ["Chef d'orchestre", [
     ["Voir tous mes agents", "#chef"],
+    ["L'équipe (Claude, ChatGPT, Gemini, Jarvis)", "#equipe"],
     ["Caméra de l'université (3D)", "#bureau"],
     ["Parler au directeur et au desk", "#desk"],
     ["État de mes agents", "état de mes agents"],
@@ -1342,9 +1370,12 @@ $("link").addEventListener("click", async () => {
 function plier(oui) {
   $("inst").classList.toggle("plie", oui);
   $("fold").setAttribute("aria-expanded", String(!oui));
-  $("fold").querySelector("span").textContent = oui ? "Journée et ruban" : "Replier";
+  $("fold").querySelector("span").textContent = oui ? "Déplier" : "Replier";
+  $("fold").setAttribute("aria-label", oui ? "Déplier : équipes, journée et ruban" : "Replier");
 }
 try { plier(localStorage.getItem("plie") === "1"); } catch (e) {}
+// carte repliée : un appui n'importe où dessus la déplie
+$("inst").addEventListener("click", (e) => { if ($("inst").classList.contains("plie") && !e.target.closest("#fold")) $("fold").click(); });
 $("fold").addEventListener("click", () => { const oui = !$("inst").classList.contains("plie"); plier(oui); try { localStorage.setItem("plie", oui ? "1" : "0"); } catch (e) {} });
 $("moreBtn").addEventListener("click", () => openSheet("moreModal"));
 $("modesTab").addEventListener("click", () => {
@@ -1483,6 +1514,46 @@ async function openFinances() {
 $("finBtn").addEventListener("click", openFinances);
 new MutationObserver(() => { if (!$("finModal").classList.contains("open")) $("finEcran").textContent = ""; })
   .observe($("finModal"), { attributes: true, attributeFilter: ["class"] });
+// 6.3 (23/12) : L'équipe = la page L'équipe du PC (Claude, ChatGPT, Gemini et Jarvis), relayée par Jarvis.
+// Jarvis donne un accès de 12 h contre le code de l'appli (jamais mis dans l'adresse), comme la caméra de l'université.
+async function openEquipe() {
+  closeSheets();
+  if (!PC && !(await detectPc())) { add(injoignable() + " : L'équipe est sur le PC.", "jarvis"); return; }
+  openSheet("equipeModal");
+  $("equipeEcran").textContent = ""; $("equipeMsg").textContent = "Connexion à L'équipe…";
+  try {
+    const r = await pcApi("/api/equipe/acces", {}, 8000);
+    if (!r || !r.chemin) throw new Error("vieux");
+    const f = document.createElement("iframe"); f.src = PC + r.chemin; f.title = "L'équipe";
+    $("equipeEcran").appendChild(f); $("equipeMsg").textContent = "";
+  } catch (e) {
+    $("equipeMsg").textContent = e.message === "code" ? "Code de l'appli incorrect (Réglages)."
+      : "Le PC ne répond pas (ou Jarvis n'est pas encore à jour pour L'équipe).";
+  }
+}
+// 6.4 (23/12) : la page L'équipe demande à l'appli le micro (dictée, appel) et la voix du téléphone (réponses lues).
+// Seulement depuis la fenêtre L'équipe ouverte par l'appli, et réponse seulement à l'adresse de ce PC.
+window.addEventListener("message", (e) => {
+  const f = $("equipeEcran").querySelector("iframe");
+  if (!f || e.source !== f.contentWindow || !PC || e.origin !== new URL(PC).origin) return;
+  const d = e.data || {}, rep = (x) => f.contentWindow.postMessage({ n: d.n, ...x }, e.origin);
+  if (d.jarvis === "bonjour") { f.contentWindow.postMessage({ jarvis: "app" }, e.origin); return; }
+  if (d.jarvis === "dicter") {
+    const avant = window.__onSpeech;
+    window.__onSpeech = (t, err) => { window.__onSpeech = avant; ecoute(false); rep({ texte: t || "", erreur: err || "" }); };
+    A.stopSpeak(); vibre(); A.listen();
+  } else if (d.jarvis === "dire") {
+    const t = String(d.texte || "").slice(0, 1500);
+    if (A.speakAvec) A.speakAvec(t, Number(d.ton) || 1, Number(d.vitesse) || 1); else A.speak(t);
+    rep({ ok: true });
+  } else if (d.jarvis === "parle?") {
+    rep({ oui: A.enTrainDeParler ? !!A.enTrainDeParler() : false });
+  } else if (d.jarvis === "taire") { A.stopSpeak(); rep({ ok: true }); }
+});
+$("equipeTab").addEventListener("click", openEquipe);
+$("equipeBtn").addEventListener("click", openEquipe);
+new MutationObserver(() => { if (!$("equipeModal").classList.contains("open")) $("equipeEcran").textContent = ""; })
+  .observe($("equipeModal"), { attributes: true, attributeFilter: ["class"] });
 // Menu déroulant : une action choisie = la même phrase que si tu la disais
 fillActions($("actSel"));
 $("actForm").addEventListener("submit", (e) => {
@@ -1490,7 +1561,7 @@ $("actForm").addEventListener("submit", (e) => {
   const cmd = $("actSel").value; if (!cmd) return;
   $("actSel").selectedIndex = 0;
   if (cmd === "#chef") openChef(); else if (cmd === "#bureau") openCam(); else if (cmd === "#desk") openDesk();
-  else if (cmd === "#finances") openFinances(); else handle(cmd);
+  else if (cmd === "#finances") openFinances(); else if (cmd === "#equipe") openEquipe(); else handle(cmd);
 });
 document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-close]")) closeSheets(); }));
 $("pcSleep").addEventListener("click", () => { closeSheets(); if (!PC) { add("Le PC est déjà éteint ou injoignable.", "jarvis"); return; } openSheet("sleepModal"); });
@@ -1557,6 +1628,17 @@ $("regarde").addEventListener("click", () => {
 });
 $("photoFile").addEventListener("change", async (e) => {
   const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) { regardeQ = ""; return; }
+  await analyserPhoto(f);
+});
+// 6.5 (23/12) : petit widget « Parler · Photo · Modes » de l'écran d'accueil. La photo arrive déjà réduite par l'appli.
+window.__widget = (quoi) => {
+  if (quoi === "modes") { closeSheets(); openSheet("modesModal"); }
+  else if (quoi === "equipe") openEquipe();
+};
+window.__photoWidget = async (dataUrl) => {
+  try { await analyserPhoto(await (await fetch(dataUrl)).blob()); } catch (e) { add("Je n'arrive pas à ouvrir cette photo.", "jarvis"); }
+};
+async function analyserPhoto(f) {
   let url;
   try { url = await shrink(f); } catch (err) { add("Je n'arrive pas à ouvrir cette image.", "jarvis"); return; }
   const mine = add("", "me"); const im = document.createElement("img"); im.src = url; im.alt = "Image envoyée"; mine.appendChild(im);
@@ -1578,7 +1660,7 @@ $("photoFile").addEventListener("change", async (e) => {
   wait.remove();
   if (!replies.length) replies = ["Je n'ai pas réussi à lire l'image."];
   for (const r of replies) { add(r, "jarvis"); say(r.split(/(?<=[.!?])\s/).slice(0, 2).join(" ")); }
-});
+}
 
 // micro : reconnaissance vocale du téléphone (marche aussi en 4G)
 function ecoute(oui) {

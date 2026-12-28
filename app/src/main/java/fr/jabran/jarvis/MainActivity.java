@@ -218,6 +218,14 @@ public class MainActivity extends Activity {
         if (requestCode == PICK_IMAGE) {
             if (fileCallback != null) {
                 Uri[] choisi = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                // 28/12 : avec « plusieurs fichiers », la galerie Samsung rend la photo dans ClipData (getData() vide) :
+                // parseResult ne la voyait pas, donc rien ne partait dans L'équipe.
+                if (resultCode == RESULT_OK && data != null && data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                    android.content.ClipData cd = data.getClipData();
+                    Uri[] liste = new Uri[cd.getItemCount()];
+                    for (int k = 0; k < liste.length; k++) liste[k] = cd.getItemAt(k).getUri();
+                    choisi = liste;
+                }
                 java.io.File photo = PhotoProvider.fichier(this);
                 if ((choisi == null || choisi.length == 0) && resultCode == RESULT_OK && photo.length() > 0) {
                     choisi = new Uri[]{PhotoProvider.URI};   // photo prise avec l'appareil photo

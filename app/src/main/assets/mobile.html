@@ -372,6 +372,14 @@
   .inst.plie .price { font-size: 22px; }
   .inst.plie .fold { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 40px; min-height: 40px; margin: 0; }
   .inst.plie .fold span { display: none; }
+  /* 6.7 (28/12) : L'équipe en plein écran, comme une messagerie (la page prend toute la place, clavier compris) */
+  .sheet.plein { max-height: none; height: 100%; padding: 0; border-radius: 0; border-top: 0; display: flex; flex-direction: column;
+    overflow: hidden; padding-top: env(safe-area-inset-top); }
+  .sheet.plein .retour { flex: none; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px;
+    background: #050203; border-bottom: 1px solid rgba(210, 167, 90, .14); }
+  .sheet.plein .retour button { min-height: 36px; padding: 0 10px; border-radius: 10px; color: var(--or-clair); font-size: 14px; }
+  .sheet.plein .retour span { color: var(--cendre); font-size: 13px; }
+  .sheet.plein .cam-ecran { flex: 1; height: auto; margin: 0; }
 </style>
 </head>
 <body class="nopc demarre">
@@ -569,11 +577,9 @@
   <div class="row"><button type="button" data-close>Fermer</button></div>
 </div></div>
 
-<div class="modal" id="equipeModal"><div role="dialog" aria-modal="true" aria-label="L'équipe : Claude, ChatGPT, Gemini et Jarvis" tabindex="-1" class="sheet cam-sheet">
-  <div class="handle" aria-hidden="true"></div>
+<div class="modal" id="equipeModal"><div role="dialog" aria-modal="true" aria-label="L'équipe : Claude, ChatGPT, Gemini et Jarvis" tabindex="-1" class="sheet cam-sheet plein">
+  <div class="retour"><button type="button" data-close aria-label="Revenir à Jarvis">‹ Jarvis</button><span id="equipeMsg" aria-live="polite"></span></div>
   <div class="cam-ecran fin-ecran" id="equipeEcran"></div>
-  <div id="equipeMsg" aria-live="polite"></div>
-  <div class="row"><button type="button" data-close>Fermer</button></div>
 </div></div>
 
 <div class="modal" id="newsModal"><div role="dialog" aria-modal="true" aria-labelledby="newsTitre" tabindex="-1" class="sheet">

@@ -175,6 +175,9 @@ public class MainActivity extends Activity {
             }
         });
 
+        // 6.8 (29/12) : « ⬇ » sous une pièce jointe de L'équipe (photo, image créée par une IA, document)
+        web.setDownloadListener((url, agent, disposition, mime, taille) -> telecharger(url));
+
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 tts.setLanguage(Locale.FRANCE);
@@ -239,6 +242,80 @@ public class MainActivity extends Activity {
     }
 
     /** Si l'appli plante, la cause est gardée et montrée au lancement suivant (pour la corriger). */
+    /** 6.8 (29/12) : range une pièce jointe de L'équipe dans Téléchargements/Jarvis (jamais un fichier d'un autre site). */
+    private void telecharger(String url) {
+        if (!Telechargement.accepte(url)) {
+            android.widget.Toast.makeText(this, "Téléchargement refusé : ce n'est pas un fichier de L'équipe.",
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        String nom = Telechargement.nom(url);
+        android.widget.Toast.makeText(this, "Téléchargement de " + nom + "…", android.widget.Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String fin;
+            try {
+                enregistrer(url, nom, Telechargement.type(nom));
+                fin = "Enregistré dans Téléchargements/Jarvis : " + nom;
+            } catch (Exception e) {
+                fin = "Pas pu télécharger " + nom + " (" + e.getMessage() + ")";
+            }
+            String message = fin;
+            runOnUiThread(() -> android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show());
+        }).start();
+    }
+
+    private void enregistrer(String url, String nom, String type) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(60000);
+        android.net.Uri cible = null;
+        java.io.File fichier = null;
+        try {
+            if (c.getResponseCode() != 200) throw new java.io.IOException("le PC répond " + c.getResponseCode());
+            if (c.getContentLengthLong() > Telechargement.TAILLE_MAX) throw new java.io.IOException("trop lourd");
+            OutputStream out;
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, nom);
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, type);
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                        android.os.Environment.DIRECTORY_DOWNLOADS + "/Jarvis");
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                cible = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (cible == null) throw new java.io.IOException("pas de place");
+                out = getContentResolver().openOutputStream(cible);
+            } else {
+                java.io.File d = new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "Jarvis");
+                if (!d.isDirectory() && !d.mkdirs()) throw new java.io.IOException("pas de dossier");
+                fichier = new java.io.File(d, nom);
+                out = new java.io.FileOutputStream(fichier);
+            }
+            if (out == null) throw new java.io.IOException("pas de place");
+            long total = 0;
+            try (InputStream in = c.getInputStream(); OutputStream o = out) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (total > Telechargement.TAILLE_MAX) throw new java.io.IOException("trop lourd");
+                    o.write(buf, 0, n);
+                }
+            }
+            if (cible != null) {
+                android.content.ContentValues fini = new android.content.ContentValues();
+                fini.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(cible, fini, null, null);
+                cible = null;   // gardé
+            }
+            fichier = null;
+        } finally {
+            c.disconnect();
+            if (cible != null) getContentResolver().delete(cible, null, null);   // raté : pas de fichier à moitié
+            if (fichier != null) //noinspection ResultOfMethodCallIgnored
+                fichier.delete();
+        }
+    }
+
     private void noterPlantages() {
         java.io.File f = new java.io.File(getFilesDir(), "plantage.txt");
         Thread.UncaughtExceptionHandler avant = Thread.getDefaultUncaughtExceptionHandler();
